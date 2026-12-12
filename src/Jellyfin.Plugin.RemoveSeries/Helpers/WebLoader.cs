@@ -1,7 +1,5 @@
 namespace Jellyfin.Plugin.RemoveSeries.Helpers;
 
-// Hooks fetch/XHR as early as possible so home rows requested before the module
-// loads are still recorded, then loads the web module.
 public static class WebLoader
 {
     public static string Script { get; } = Load();

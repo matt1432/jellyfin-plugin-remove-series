@@ -15,7 +15,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ExclusionStore>();
         serviceCollection.AddSingleton<HomeListFilter>();
         serviceCollection.AddScoped<IEventConsumer<PlaybackStartEventArgs>, PlaybackStartConsumer>();
-        serviceCollection.AddHostedService<WebInjection>();
+        serviceCollection.AddHostedService<WebInjectionHostedService>();
         serviceCollection.Configure<MvcOptions>(options => options.Filters.AddService<HomeListFilter>());
     }
 }

@@ -192,13 +192,14 @@ export function captureContext(event) {
 }
 
 function createActionButton(context, mode) {
+    const text = currentText();
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('is', 'emby-button');
     button.className = `listItem listItem-button actionSheetMenuItem emby-button removeSeriesAction removeSeriesAction-${mode}`;
     const label = mode === 'episode'
-        ? currentText().continueWatchingEpisode
-        : context.surface === 'continue-watching' ? currentText().continueWatchingSeries : currentText().nextUp;
+        ? text.continueWatchingEpisode
+        : context.surface === 'continue-watching' ? text.continueWatchingSeries : text.nextUp;
     button.innerHTML = `<span class="listItemIcon material-icons" aria-hidden="true">playlist_remove</span><div class="listItemBody"><div class="listItemBodyText">${label}</div></div>`;
     button.addEventListener('click', () => removeTarget(context, mode));
     return button;
@@ -233,11 +234,12 @@ export function authHeaders() {
 }
 
 async function removeTarget(context, mode) {
-    const listName = context.surface === 'continue-watching' ? currentText().continueLabel : currentText().nextLabel;
-    const title = mode === 'episode' ? currentText().episodeTitle : currentText().seriesTitle;
+    const text = currentText();
+    const listName = context.surface === 'continue-watching' ? text.continueLabel : text.nextLabel;
+    const title = mode === 'episode' ? text.episodeTitle : text.seriesTitle;
     const message = mode === 'episode'
-        ? currentText().episodeMessage(context.episodeName)
-        : currentText().seriesMessage(context.seriesName, listName);
+        ? text.episodeMessage(context.episodeName)
+        : text.seriesMessage(context.seriesName, listName);
     if (!await confirmDialog(title, message)) return;
     try {
         const response = await fetch(apiUrl('/RemoveSeries/Exclusions'), {
@@ -253,11 +255,11 @@ async function removeTarget(context, mode) {
         context.seriesId = normalizeId(result.seriesId || result.SeriesId) || context.seriesId;
         const hiddenCards = hideCards(context, mode);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
-        showToast(mode === 'episode' ? currentText().episodeRemoved : currentText().seriesRemoved, currentText().undo,
+        showToast(mode === 'episode' ? text.episodeRemoved : text.seriesRemoved, text.undo,
             () => undoRemoval(targetId, context.surface, mode, hiddenCards));
     } catch (error) {
         console.error('[RemoveSeries]', error);
-        showToast(currentText().failed);
+        showToast(text.failed);
     }
 }
 
@@ -280,6 +282,7 @@ function hideCards(context, mode) {
 }
 
 async function undoRemoval(targetId, surface, mode, hiddenCards) {
+    const text = currentText();
     try {
         const response = await fetch(apiUrl(`/RemoveSeries/Exclusions/${surface}/${mode}/${targetId}`), {
             method: 'DELETE',
@@ -290,15 +293,16 @@ async function undoRemoval(targetId, surface, mode, hiddenCards) {
         hiddenCards.forEach(({ card, display }) => { if (card.isConnected) card.style.display = display; });
     } catch (error) {
         console.error('[RemoveSeries]', error);
-        showToast(currentText().failed);
+        showToast(text.failed);
     }
 }
 
 function confirmDialog(title, message) {
+    const text = currentText();
     return new Promise(resolve => {
         const overlay = document.createElement('div');
         overlay.className = 'removeSeriesOverlay';
-        overlay.innerHTML = `<div class="removeSeriesDialog" role="dialog" aria-modal="true" aria-labelledby="removeSeriesTitle"><h2 id="removeSeriesTitle"></h2><p></p><div><button class="removeSeriesCancel">${currentText().cancel}</button><button class="removeSeriesConfirm">${currentText().remove}</button></div></div>`;
+        overlay.innerHTML = `<div class="removeSeriesDialog" role="dialog" aria-modal="true" aria-labelledby="removeSeriesTitle"><h2 id="removeSeriesTitle"></h2><p></p><div><button class="removeSeriesCancel">${text.cancel}</button><button class="removeSeriesConfirm">${text.remove}</button></div></div>`;
         overlay.querySelector('h2').textContent = title;
         overlay.querySelector('p').textContent = message;
         const finish = result => { overlay.remove(); resolve(result); };

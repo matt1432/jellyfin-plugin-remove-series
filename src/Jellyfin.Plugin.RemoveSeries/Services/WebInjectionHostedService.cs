@@ -7,20 +7,20 @@ using Newtonsoft.Json.Linq;
 
 namespace Jellyfin.Plugin.RemoveSeries.Services;
 
-public sealed class WebInjection : IHostedService
+public sealed class WebInjectionHostedService : IHostedService
 {
     internal const string FileTransformationType = "Jellyfin.Plugin.FileTransformation.PluginInterface";
     internal const string JavaScriptInjectorType = "Jellyfin.Plugin.JavaScriptInjector.PluginInterface";
 
-    private readonly ILogger<WebInjection> _logger;
+    private readonly ILogger<WebInjectionHostedService> _logger;
     private readonly Func<string, Type?> _findType;
 
-    public WebInjection(ILogger<WebInjection> logger)
+    public WebInjectionHostedService(ILogger<WebInjectionHostedService> logger)
         : this(logger, FindLoadedType)
     {
     }
 
-    internal WebInjection(ILogger<WebInjection> logger, Func<string, Type?> findType)
+    internal WebInjectionHostedService(ILogger<WebInjectionHostedService> logger, Func<string, Type?> findType)
     {
         _logger = logger;
         _findType = findType;
@@ -96,6 +96,6 @@ public sealed class WebInjection : IHostedService
         ["requiresAuthentication"] = false,
         ["pluginId"] = Plugin.PluginId.ToString(),
         ["pluginName"] = "Remove Series",
-        ["pluginVersion"] = typeof(WebInjection).Assembly.GetName().Version?.ToString()
+        ["pluginVersion"] = typeof(WebInjectionHostedService).Assembly.GetName().Version?.ToString()
     };
 }

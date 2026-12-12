@@ -26,7 +26,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>
 
     public override void OnUninstalling()
     {
-        WebInjection.Uninstall(WebInjection.FindLoadedType);
+        WebInjectionHostedService.Uninstall(WebInjectionHostedService.FindLoadedType);
         base.OnUninstalling();
     }
 }

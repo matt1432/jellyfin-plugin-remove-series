@@ -1,3 +1,5 @@
+// Hooks fetch/XHR as early as possible so home rows requested before plugin.js
+// loads are still recorded.
 (function(){
     if (window.__removeSeriesLoaded) return;
     window.__removeSeriesLoaded = true;

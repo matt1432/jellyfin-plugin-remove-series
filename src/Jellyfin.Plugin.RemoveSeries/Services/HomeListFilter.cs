@@ -90,6 +90,9 @@ public sealed class HomeListFilter : IAsyncActionFilter
             window = window.Take(limit);
         }
 
+        // Hidden series beyond the fetched entries are still in Jellyfin's count, so the
+        // total can be high by up to the number of hidden series; counting them exactly
+        // would mean building every Next Up entry.
         objectResult.Value = new QueryResult<BaseItemDto>(
             page.StartIndex,
             Math.Max(0, result.TotalRecordCount - removed),
@@ -121,12 +124,15 @@ public sealed class HomeListFilter : IAsyncActionFilter
 
     // Next Up returns at most one entry per series, so hiding N series can remove at
     // most N entries from any window: asking for N more always leaves a full page.
-    // Rewrites the request to start at 0 so earlier pages are filtered too, and returns
-    // the page the client asked for, to be cut from the filtered list.
+    // Fetching from 0 lets entries hidden from earlier pages shift later pages too.
     private static Page Overfetch(ActionExecutingContext context, int hiddenSeries)
     {
-        int startIndex = context.ActionArguments.TryGetValue("startIndex", out object? start) && start is int s ? s : 0;
-        int? limit = context.ActionArguments.TryGetValue("limit", out object? value) && value is int l ? l : null;
+        int startIndex = context.ActionArguments.TryGetValue("startIndex", out object? startArgument) && startArgument is int requestedStart
+            ? requestedStart
+            : 0;
+        int? limit = context.ActionArguments.TryGetValue("limit", out object? limitArgument) && limitArgument is int requestedLimit
+            ? requestedLimit
+            : null;
 
         context.ActionArguments["startIndex"] = 0;
         if (limit.HasValue)

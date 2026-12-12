@@ -6,12 +6,9 @@ namespace Jellyfin.Plugin.RemoveSeries.Tests;
 
 // Fakes mirror the public static PluginInterface methods that File Transformation and
 // JavaScript Injector expose for other plugins to call by reflection.
-public sealed class WebInjectionTests
+public sealed class WebInjectionHostedServiceTests
 {
-    private const string FileTransformationType = "Jellyfin.Plugin.FileTransformation.PluginInterface";
-    private const string JavaScriptInjectorType = "Jellyfin.Plugin.JavaScriptInjector.PluginInterface";
-
-    public WebInjectionTests()
+    public WebInjectionHostedServiceTests()
     {
         FakeFileTransformation.Registered.Clear();
         FakeJavaScriptInjector.Registered.Clear();
@@ -21,8 +18,8 @@ public sealed class WebInjectionTests
     [Fact]
     public async Task RegistersLoaderWithJavaScriptInjectorWhenItIsTheOnlyInjector()
     {
-        ListLogger<WebInjection> logger = new();
-        WebInjection injection = new(logger, Locator(javaScriptInjector: true));
+        ListLogger<WebInjectionHostedService> logger = new();
+        WebInjectionHostedService injection = new(logger, Locator(javaScriptInjector: true));
 
         await injection.StartAsync(CancellationToken.None);
 
@@ -41,8 +38,8 @@ public sealed class WebInjectionTests
     [Fact]
     public async Task PrefersFileTransformationAndDropsAnyEarlierJavaScriptInjectorScript()
     {
-        ListLogger<WebInjection> logger = new();
-        WebInjection injection = new(logger, Locator(fileTransformation: true, javaScriptInjector: true));
+        ListLogger<WebInjectionHostedService> logger = new();
+        WebInjectionHostedService injection = new(logger, Locator(fileTransformation: true, javaScriptInjector: true));
 
         await injection.StartAsync(CancellationToken.None);
 
@@ -56,8 +53,8 @@ public sealed class WebInjectionTests
     [Fact]
     public async Task WarnsOnceWhenNeitherInjectorIsInstalled()
     {
-        ListLogger<WebInjection> logger = new();
-        WebInjection injection = new(logger, Locator());
+        ListLogger<WebInjectionHostedService> logger = new();
+        WebInjectionHostedService injection = new(logger, Locator());
 
         await injection.StartAsync(CancellationToken.None);
 
@@ -70,7 +67,7 @@ public sealed class WebInjectionTests
     [Fact]
     public void UninstallRemovesTheJavaScriptInjectorScript()
     {
-        WebInjection.Uninstall(Locator(javaScriptInjector: true));
+        WebInjectionHostedService.Uninstall(Locator(javaScriptInjector: true));
 
         Assert.Equal([Plugin.PluginId.ToString()], FakeJavaScriptInjector.UnregisteredPlugins);
     }
@@ -78,7 +75,7 @@ public sealed class WebInjectionTests
     [Fact]
     public void UninstallWithoutJavaScriptInjectorDoesNothing()
     {
-        WebInjection.Uninstall(Locator());
+        WebInjectionHostedService.Uninstall(Locator());
 
         Assert.Empty(FakeJavaScriptInjector.UnregisteredPlugins);
     }
@@ -86,8 +83,8 @@ public sealed class WebInjectionTests
     private static Func<string, Type?> Locator(bool fileTransformation = false, bool javaScriptInjector = false) =>
         name => name switch
         {
-            FileTransformationType when fileTransformation => typeof(FakeFileTransformation),
-            JavaScriptInjectorType when javaScriptInjector => typeof(FakeJavaScriptInjector),
+            WebInjectionHostedService.FileTransformationType when fileTransformation => typeof(FakeFileTransformation),
+            WebInjectionHostedService.JavaScriptInjectorType when javaScriptInjector => typeof(FakeJavaScriptInjector),
             _ => null
         };
 
