@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Web\plugin.mjs" />
+    <EmbeddedResource Include="Web\loader.js" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.RemoveSeries.Configuration;
+using Jellyfin.Plugin.RemoveSeries.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Serialization;
@@ -22,4 +23,10 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>
     public override string Description => "Removes episodes or existing series entries from Continue Watching, or a series from Next Up, without changing playback progress.";
 
     public override Guid Id => PluginId;
+
+    public override void OnUninstalling()
+    {
+        WebInjection.Uninstall(WebInjection.FindLoadedType);
+        base.OnUninstalling();
+    }
 }
