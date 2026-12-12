@@ -131,3 +131,35 @@ test('French home row titles offer the matching removal actions', () => {
     assert.deepEqual(actionsFor('Continuer à regarder'), ['episode', 'series']);
     assert.deepEqual(actionsFor('Reprendre le visionnement'), ['episode', 'series']);
 });
+
+test('injected actions reuse the markup of the menu items around them', () => {
+    const itemId = '44cb2f445d1246eb923493e78ea35d2e';
+    const nativeItem = { className: 'listItem listItem-button actionSheetMenuItem actionsheet-xlargeFont emby-button' };
+    const buttons = [];
+    const container = { appendChild: button => buttons.push(button) };
+    const sheet = {
+        matches: () => true,
+        closest: () => sheet,
+        querySelector: selector => {
+            if (selector.includes('actionSheetScroller')) return container;
+            if (selector === '.actionSheetMenuItem') return nativeItem;
+            return null;
+        },
+        querySelectorAll: () => []
+    };
+    const section = { querySelector: () => ({ textContent: 'Next Up' }) };
+    const card = {
+        dataset: { id: itemId, type: 'Episode' },
+        querySelector: () => null,
+        closest: selector => selector.includes('verticalSection') ? section : card
+    };
+    captureContext({ type: 'contextmenu', target: { closest: () => card } });
+    document.createElement = () => ({ setAttribute() {}, addEventListener() {} });
+    scanActionSheets(sheet);
+    delete document.createElement;
+
+    const button = buttons[0];
+    assert.equal(button.className, `${nativeItem.className} removeSeriesAction removeSeriesAction-series`);
+    assert.match(button.innerHTML, /<span class="actionsheetMenuItemIcon listItemIcon listItemIcon-transparent material-icons playlist_remove" aria-hidden="true"><\/span>/);
+    assert.match(button.innerHTML, /<div class="listItemBody actionsheetListItemBody"><div class="listItemBodyText actionSheetItemText">/);
+});

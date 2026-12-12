@@ -191,16 +191,19 @@ export function captureContext(event) {
     }
 }
 
-function createActionButton(context, mode) {
+// Mirrors jellyfin-web's actionSheet item markup and copies the classes of an item
+// already in the sheet, which vary with layout (mobile, TV, shaded), so web and
+// theme styles for menu items apply to these too.
+function createActionButton(context, mode, itemClassName) {
     const text = currentText();
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('is', 'emby-button');
-    button.className = `listItem listItem-button actionSheetMenuItem emby-button removeSeriesAction removeSeriesAction-${mode}`;
+    button.className = `${itemClassName} removeSeriesAction removeSeriesAction-${mode}`;
     const label = mode === 'episode'
         ? text.continueWatchingEpisode
         : context.surface === 'continue-watching' ? text.continueWatchingSeries : text.nextUp;
-    button.innerHTML = `<span class="listItemIcon material-icons" aria-hidden="true">playlist_remove</span><div class="listItemBody"><div class="listItemBodyText">${label}</div></div>`;
+    button.innerHTML = `<span class="actionsheetMenuItemIcon listItemIcon listItemIcon-transparent material-icons playlist_remove" aria-hidden="true"></span><div class="listItemBody actionsheetListItemBody"><div class="listItemBodyText actionSheetItemText">${label}</div></div>`;
     button.addEventListener('click', () => removeTarget(context, mode));
     return button;
 }
@@ -208,7 +211,9 @@ function createActionButton(context, mode) {
 function injectAction(sheet) {
     if (sheet.querySelector('.removeSeriesAction') || !lastContext || Date.now() - lastContext.capturedAt > 30000) return;
     const container = sheet.querySelector('.actionSheetScroller, .scrollSlider') || sheet;
-    actionModesForSurface(lastContext.surface).forEach(mode => container.appendChild(createActionButton(lastContext, mode)));
+    const itemClassName = sheet.querySelector('.actionSheetMenuItem')?.className
+        || 'listItem listItem-button actionSheetMenuItem emby-button';
+    actionModesForSurface(lastContext.surface).forEach(mode => container.appendChild(createActionButton(lastContext, mode, itemClassName)));
 }
 
 export function scanActionSheets(root = document) {
