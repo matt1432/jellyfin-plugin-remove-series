@@ -63,8 +63,8 @@ jobs:
           $entry = [pscustomobject]@{
             version = $version
             changelog = "See the linked GitHub release notes."
-            targetAbi = "12.1.0.0"
-            sourceUrl = "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/${{ github.ref_name }}/${{ steps.package.outputs.asset_name }}"
+            targetAbi = "12.4.0.0"
+            sourceUrl = "https://github.com/matt1432/jellyfin-plugin-remove-series/releases/download/${{ github.ref_name }}/${{ steps.package.outputs.asset_name }}"
             checksum = "${{ steps.package.outputs.checksum }}"
             timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
           }

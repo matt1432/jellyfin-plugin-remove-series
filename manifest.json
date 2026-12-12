@@ -4,49 +4,8 @@
     "guid": "bd12e7ab-7f62-42c2-8eb2-41f59f24d117",
     "name": "Remove Series",
     "description": "Remove episodes or existing series entries from Continue Watching, or a series from Next Up, without changing playback progress or watched state.",
-    "owner": "Marshmello0w",
+    "owner": "matt1432",
     "overview": "Non-destructive per-user cleanup for Jellyfin home rows.",
-    "versions": [
-      {
-        "version": "1.2.1.0",
-        "changelog": "See the linked GitHub release notes.",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/v1.2.1/jellyfin-plugin-remove-series_1.2.1.0.zip",
-        "checksum": "b796110e02e1e512ab4789151aace896",
-        "timestamp": "2026-09-23T09:59:00Z"
-      },
-      {
-        "version": "1.2.0.0",
-        "changelog": "See the linked GitHub release notes.",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/v1.2.0/jellyfin-plugin-remove-series_1.2.0.0.zip",
-        "checksum": "846621bf63029cc83511fffb8cdd9a87",
-        "timestamp": "2026-09-23T09:47:39Z"
-      },
-      {
-        "version": "1.1.1.0",
-        "changelog": "See the linked GitHub release notes.",
-        "targetAbi": "10.11.0.0",
-        "sourceUrl": "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/v1.1.1/jellyfin-plugin-remove-series_1.1.1.0.zip",
-        "checksum": "8a232b9dddfe29762b3cdbf2af40bdb0",
-        "timestamp": "2026-09-01T23:32:50Z"
-      },
-      {
-        "version": "1.1.0.0",
-        "changelog": "See the linked GitHub release notes.",
-        "targetAbi": "10.11.0.0",
-        "sourceUrl": "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/v1.1.0/jellyfin-plugin-remove-series_1.1.0.0.zip",
-        "checksum": "8a01b07842d35fa66b1d62fd598f39f0",
-        "timestamp": "2026-09-01T23:28:05Z"
-      },
-      {
-        "version": "1.0.0.0",
-        "changelog": "See the linked GitHub release notes.",
-        "targetAbi": "10.11.0.0",
-        "sourceUrl": "https://github.com/Marshmello0w/jellyfin-plugin-remove-series/releases/download/v1.0.0/jellyfin-plugin-remove-series_1.0.0.0.zip",
-        "checksum": "fda06d00e51e69041599f595f46962bb",
-        "timestamp": "2026-09-01T15:30:32Z"
-      }
-    ]
+    "versions": []
   }
 ]
