@@ -88,6 +88,71 @@ public sealed class HomeListFilterTests : IDisposable
         Assert.Single(filtered.Items);
     }
 
+    [Fact]
+    public async Task NextUpRowStaysFullWhenHiddenSeriesFallInsideTheRequestedPage()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid[] series = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        ExclusionStore store = new(_directory, NullLogger<ExclusionStore>.Instance);
+        await store.AddNextUpSeriesAsync(userId, series[0]);
+        await store.AddNextUpSeriesAsync(userId, series[2]);
+        HomeListFilter filter = new(store, NullLogger<HomeListFilter>.Instance);
+
+        QueryResult<BaseItemDto> row = await RunNextUpAsync(filter, userId, series, new() { ["limit"] = 3 });
+
+        Assert.Equal([series[1], series[3], series[4]], row.Items.Select(item => item.SeriesId!.Value));
+    }
+
+    [Fact]
+    public async Task NextUpRowNeverExceedsRequestedLimitWhenHiddenSeriesAreOutsideThePage()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid[] series = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        ExclusionStore store = new(_directory, NullLogger<ExclusionStore>.Instance);
+        await store.AddNextUpSeriesAsync(userId, series[4]);
+        HomeListFilter filter = new(store, NullLogger<HomeListFilter>.Instance);
+
+        QueryResult<BaseItemDto> row = await RunNextUpAsync(filter, userId, series, new() { ["limit"] = 2 });
+
+        Assert.Equal([series[0], series[1]], row.Items.Select(item => item.SeriesId!.Value));
+    }
+
+    [Fact]
+    public async Task NextUpPagesContinueWhereTheFilteredPreviousPageStopped()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid[] series = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        ExclusionStore store = new(_directory, NullLogger<ExclusionStore>.Instance);
+        await store.AddNextUpSeriesAsync(userId, series[1]);
+        HomeListFilter filter = new(store, NullLogger<HomeListFilter>.Instance);
+
+        QueryResult<BaseItemDto> firstPage = await RunNextUpAsync(filter, userId, series, new() { ["startIndex"] = 0, ["limit"] = 2 });
+        QueryResult<BaseItemDto> secondPage = await RunNextUpAsync(filter, userId, series, new() { ["startIndex"] = 2, ["limit"] = 2 });
+
+        Assert.Equal([series[0], series[2]], firstPage.Items.Select(item => item.SeriesId!.Value));
+        Assert.Equal([series[3], series[4]], secondPage.Items.Select(item => item.SeriesId!.Value));
+        Assert.Equal(2, secondPage.StartIndex);
+        Assert.Equal(5, secondPage.TotalRecordCount);
+    }
+
+    [Fact]
+    public async Task HiddenSeriesKeepsItsNextEpisodeOnItsOwnPage()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid hiddenSeries = Guid.NewGuid();
+        ExclusionStore store = new(_directory, NullLogger<ExclusionStore>.Instance);
+        await store.AddNextUpSeriesAsync(userId, hiddenSeries);
+        HomeListFilter filter = new(store, NullLogger<HomeListFilter>.Instance);
+
+        QueryResult<BaseItemDto> row = await RunNextUpAsync(
+            filter,
+            userId,
+            [Guid.NewGuid(), hiddenSeries],
+            new() { ["seriesId"] = (Guid?)hiddenSeries, ["limit"] = 1 });
+
+        Assert.Equal(hiddenSeries, Assert.Single(row.Items).SeriesId);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory))
@@ -96,11 +161,53 @@ public sealed class HomeListFilterTests : IDisposable
         }
     }
 
+    // Stands in for Jellyfin's TvShows/GetNextUp: one entry per series, most recently
+    // watched first, paged by the bound startIndex/limit arguments after the full
+    // count is taken.
+    private static async Task<QueryResult<BaseItemDto>> RunNextUpAsync(
+        HomeListFilter filter,
+        Guid userId,
+        IReadOnlyList<Guid> seriesByLastWatched,
+        Dictionary<string, object?> arguments)
+    {
+        (ActionExecutingContext executing, ActionExecutedContext executed) = CreateContexts(
+            userId,
+            "TvShows",
+            "GetNextUp",
+            new QueryResult<BaseItemDto>(),
+            arguments);
+
+        await filter.OnActionExecutionAsync(executing, () =>
+        {
+            int startIndex = Argument(executing, "startIndex") as int? ?? 0;
+            int? limit = Argument(executing, "limit") as int?;
+            Guid? seriesId = Argument(executing, "seriesId") as Guid?;
+            List<BaseItemDto> all = seriesByLastWatched
+                .Where(id => seriesId is null || id == seriesId)
+                .Select(id => new BaseItemDto { Id = Guid.NewGuid(), SeriesId = id })
+                .ToList();
+            IEnumerable<BaseItemDto> page = all.Skip(startIndex);
+            if (limit.HasValue)
+            {
+                page = page.Take(limit.Value);
+            }
+
+            executed.Result = new ObjectResult(new QueryResult<BaseItemDto>(startIndex, all.Count, page.ToList()));
+            return Task.FromResult(executed);
+        });
+
+        return Assert.IsType<QueryResult<BaseItemDto>>(Assert.IsType<ObjectResult>(executed.Result).Value);
+    }
+
+    private static object? Argument(ActionExecutingContext context, string name) =>
+        context.ActionArguments.TryGetValue(name, out object? value) ? value : null;
+
     private static (ActionExecutingContext Executing, ActionExecutedContext Executed) CreateContexts(
         Guid userId,
         string controller,
         string action,
-        QueryResult<BaseItemDto> result)
+        QueryResult<BaseItemDto> result,
+        Dictionary<string, object?>? arguments = null)
     {
         DefaultHttpContext httpContext = new()
         {
@@ -112,7 +219,7 @@ public sealed class HomeListFilterTests : IDisposable
         ActionContext actionContext = new(httpContext, routeData, new ActionDescriptor());
         List<IFilterMetadata> filters = [];
         object controllerInstance = new();
-        ActionExecutingContext executing = new(actionContext, filters, new Dictionary<string, object?>(), controllerInstance);
+        ActionExecutingContext executing = new(actionContext, filters, arguments ?? [], controllerInstance);
         ActionExecutedContext executed = new(actionContext, filters, controllerInstance)
         {
             Result = new ObjectResult(result)

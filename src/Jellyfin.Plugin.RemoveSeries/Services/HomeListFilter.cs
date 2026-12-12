@@ -29,7 +29,7 @@ public sealed class HomeListFilter : IAsyncActionFilter
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if (!TryGetSurface(context, out ExclusionSurface surface))
+        if (!TryGetSurface(context, out ExclusionSurface surface) || IsSingleSeriesNextUp(context, surface))
         {
             await next().ConfigureAwait(false);
             return;
@@ -49,6 +49,10 @@ public sealed class HomeListFilter : IAsyncActionFilter
             return;
         }
 
+        Page? requestedPage = surface == ExclusionSurface.NextUp
+            ? Overfetch(context, snapshot.NextUp.Count)
+            : null;
+
         ActionExecutedContext executed = await next().ConfigureAwait(false);
         if (executed.Exception is not null && !executed.ExceptionHandled)
         {
@@ -66,15 +70,30 @@ public sealed class HomeListFilter : IAsyncActionFilter
 
         List<BaseItemDto> kept = result.Items.Where(item => !IsExcluded(item, snapshot, surface)).ToList();
         int removed = result.Items.Count - kept.Count;
-        if (removed == 0)
+        if (requestedPage is not Page page)
         {
+            if (removed == 0)
+            {
+                return;
+            }
+
+            objectResult.Value = new QueryResult<BaseItemDto>(
+                result.StartIndex,
+                Math.Max(0, result.TotalRecordCount - removed),
+                kept);
             return;
         }
 
+        IEnumerable<BaseItemDto> window = kept.Skip(page.StartIndex);
+        if (page.Limit is int limit)
+        {
+            window = window.Take(limit);
+        }
+
         objectResult.Value = new QueryResult<BaseItemDto>(
-            result.StartIndex,
+            page.StartIndex,
             Math.Max(0, result.TotalRecordCount - removed),
-            kept);
+            window.ToList());
     }
 
     internal static bool IsExcluded(BaseItemDto item, ExclusionDocument snapshot, ExclusionSurface surface)
@@ -99,6 +118,34 @@ public sealed class HomeListFilter : IAsyncActionFilter
                 || snapshot.ContinueWatchingSeries.Contains(item.SeriesId.Value)
                 || snapshot.ContinueWatchingSeriesCutoffs.ContainsKey(item.SeriesId.Value));
     }
+
+    // Next Up returns at most one entry per series, so hiding N series can remove at
+    // most N entries from any window: asking for N more always leaves a full page.
+    // Rewrites the request to start at 0 so earlier pages are filtered too, and returns
+    // the page the client asked for, to be cut from the filtered list.
+    private static Page Overfetch(ActionExecutingContext context, int hiddenSeries)
+    {
+        int startIndex = context.ActionArguments.TryGetValue("startIndex", out object? start) && start is int s ? s : 0;
+        int? limit = context.ActionArguments.TryGetValue("limit", out object? value) && value is int l ? l : null;
+
+        context.ActionArguments["startIndex"] = 0;
+        if (limit.HasValue)
+        {
+            context.ActionArguments["limit"] = startIndex + limit.Value + hiddenSeries;
+        }
+
+        return new Page(startIndex, limit);
+    }
+
+    private readonly record struct Page(int StartIndex, int? Limit);
+
+    // A Next Up request for one series comes from that series' own page or from
+    // "play next", where hiding the series from the home row should not apply.
+    private static bool IsSingleSeriesNextUp(ActionExecutingContext context, ExclusionSurface surface) =>
+        surface == ExclusionSurface.NextUp
+        && context.ActionArguments.TryGetValue("seriesId", out object? value)
+        && value is Guid seriesId
+        && seriesId != Guid.Empty;
 
     private static bool HasExclusions(ExclusionDocument snapshot, ExclusionSurface surface) =>
         surface == ExclusionSurface.NextUp
