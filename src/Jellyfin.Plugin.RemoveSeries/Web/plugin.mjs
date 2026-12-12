@@ -1,41 +1,70 @@
 const itemSurfaces = new Map();
 let lastContext = null;
 
-const text = navigator.language?.toLowerCase().startsWith('de')
-    ? {
-        continueWatchingSeries: 'Serie aus Weiterschauen entfernen',
-        continueWatchingEpisode: 'Folge aus Weiterschauen entfernen',
-        nextUp: 'Serie aus Als Nächstes entfernen',
-        seriesTitle: 'Serie entfernen?',
-        episodeTitle: 'Folge entfernen?',
-        seriesMessage: (name, list) => `Die bisherigen Folgen ${name ? `von „${name}“` : 'dieser Serie'} werden aus „${list}“ entfernt. Später gestartete Folgen können wieder erscheinen. Dein Wiedergabestand bleibt unverändert.`,
-        episodeMessage: name => `${name ? `„${name}“` : 'Diese Folge'} wird aus „Weiterschauen“ entfernt. Dein Wiedergabestand bleibt unverändert.`,
-        cancel: 'Abbrechen',
-        remove: 'Entfernen',
-        seriesRemoved: 'Serie wurde entfernt.',
-        episodeRemoved: 'Folge wurde entfernt.',
-        undo: 'Rückgängig',
-        failed: 'Der Eintrag konnte nicht entfernt werden.',
-        continueLabel: 'Weiterschauen',
-        nextLabel: 'Als Nächstes'
-    }
-    : {
-        continueWatchingSeries: 'Remove series from Continue Watching',
-        continueWatchingEpisode: 'Remove episode from Continue Watching',
-        nextUp: 'Remove series from Next Up',
-        seriesTitle: 'Remove series?',
-        episodeTitle: 'Remove episode?',
-        seriesMessage: (name, list) => `Existing episodes ${name ? `of “${name}”` : 'of this series'} will be removed from “${list}”. Episodes played later can appear again. Your playback progress will not change.`,
-        episodeMessage: name => `${name ? `“${name}”` : 'This episode'} will be removed from “Continue Watching”. Your playback progress will not change.`,
-        cancel: 'Cancel',
-        remove: 'Remove',
-        seriesRemoved: 'Series removed.',
-        episodeRemoved: 'Episode removed.',
-        undo: 'Undo',
-        failed: 'The item could not be removed.',
-        continueLabel: 'Continue Watching',
-        nextLabel: 'Next Up'
-    };
+const germanText = {
+    continueWatchingSeries: 'Serie aus Weiterschauen entfernen',
+    continueWatchingEpisode: 'Folge aus Weiterschauen entfernen',
+    nextUp: 'Serie aus Als Nächstes entfernen',
+    seriesTitle: 'Serie entfernen?',
+    episodeTitle: 'Folge entfernen?',
+    seriesMessage: (name, list) => `Die bisherigen Folgen ${name ? `von „${name}“` : 'dieser Serie'} werden aus „${list}“ entfernt. Später gestartete Folgen können wieder erscheinen. Dein Wiedergabestand bleibt unverändert.`,
+    episodeMessage: name => `${name ? `„${name}“` : 'Diese Folge'} wird aus „Weiterschauen“ entfernt. Dein Wiedergabestand bleibt unverändert.`,
+    cancel: 'Abbrechen',
+    remove: 'Entfernen',
+    seriesRemoved: 'Serie wurde entfernt.',
+    episodeRemoved: 'Folge wurde entfernt.',
+    undo: 'Rückgängig',
+    failed: 'Der Eintrag konnte nicht entfernt werden.',
+    continueLabel: 'Weiterschauen',
+    nextLabel: 'Als Nächstes'
+};
+
+// jellyfin-web titles Continue Watching differently in fr and fr-CA.
+const frenchText = continueLabel => ({
+    continueWatchingSeries: `Retirer la série de « ${continueLabel} »`,
+    continueWatchingEpisode: `Retirer l'épisode de « ${continueLabel} »`,
+    nextUp: 'Retirer la série de « À suivre »',
+    seriesTitle: 'Retirer la série ?',
+    episodeTitle: "Retirer l'épisode ?",
+    seriesMessage: (name, list) => `Les épisodes existants ${name ? `de « ${name} »` : 'de cette série'} seront retirés de « ${list} ». Les épisodes lus plus tard pourront réapparaître. Votre progression de lecture ne changera pas.`,
+    episodeMessage: name => `${name ? `« ${name} »` : 'Cet épisode'} sera retiré de « ${continueLabel} ». Votre progression de lecture ne changera pas.`,
+    cancel: 'Annuler',
+    remove: 'Retirer',
+    seriesRemoved: 'Série retirée.',
+    episodeRemoved: 'Épisode retiré.',
+    undo: 'Annuler',
+    failed: "L'élément n'a pas pu être retiré.",
+    continueLabel,
+    nextLabel: 'À suivre'
+});
+
+const englishText = {
+    continueWatchingSeries: 'Remove series from Continue Watching',
+    continueWatchingEpisode: 'Remove episode from Continue Watching',
+    nextUp: 'Remove series from Next Up',
+    seriesTitle: 'Remove series?',
+    episodeTitle: 'Remove episode?',
+    seriesMessage: (name, list) => `Existing episodes ${name ? `of “${name}”` : 'of this series'} will be removed from “${list}”. Episodes played later can appear again. Your playback progress will not change.`,
+    episodeMessage: name => `${name ? `“${name}”` : 'This episode'} will be removed from “Continue Watching”. Your playback progress will not change.`,
+    cancel: 'Cancel',
+    remove: 'Remove',
+    seriesRemoved: 'Series removed.',
+    episodeRemoved: 'Episode removed.',
+    undo: 'Undo',
+    failed: 'The item could not be removed.',
+    continueLabel: 'Continue Watching',
+    nextLabel: 'Next Up'
+};
+
+// jellyfin-web sets <html lang> from the user's display language, which is also the
+// language of the row titles that detectSurface reads.
+export function currentText() {
+    const language = (globalThis.document?.documentElement?.lang || globalThis.navigator?.language || '').toLowerCase();
+    if (language.startsWith('de')) return germanText;
+    if (language === 'fr-ca') return frenchText('Reprendre le visionnement');
+    if (language.startsWith('fr')) return frenchText('Continuer à regarder');
+    return englishText;
+}
 
 export function normalizeId(value) {
     const match = String(value || '').match(/[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
@@ -133,8 +162,8 @@ function patchXhr() {
 function detectSurface(card, itemId) {
     const section = card?.closest?.('.homeSection, section, .verticalSection');
     const heading = section?.querySelector?.('.sectionTitle, h2, h3')?.textContent?.trim().toLowerCase() || '';
-    if (/weiterschauen|continue watching/.test(heading)) return 'continue-watching';
-    if (/als nächstes|next up/.test(heading)) return 'next-up';
+    if (/weiterschauen|continue watching|continuer à regarder|reprendre le visionnement/.test(heading)) return 'continue-watching';
+    if (/als nächstes|next up|à suivre/.test(heading)) return 'next-up';
     const known = itemSurfaces.get(itemId);
     return known?.size === 1 ? known.keys().next().value : null;
 }
@@ -168,8 +197,8 @@ function createActionButton(context, mode) {
     button.setAttribute('is', 'emby-button');
     button.className = `listItem listItem-button actionSheetMenuItem emby-button removeSeriesAction removeSeriesAction-${mode}`;
     const label = mode === 'episode'
-        ? text.continueWatchingEpisode
-        : context.surface === 'continue-watching' ? text.continueWatchingSeries : text.nextUp;
+        ? currentText().continueWatchingEpisode
+        : context.surface === 'continue-watching' ? currentText().continueWatchingSeries : currentText().nextUp;
     button.innerHTML = `<span class="listItemIcon material-icons" aria-hidden="true">playlist_remove</span><div class="listItemBody"><div class="listItemBodyText">${label}</div></div>`;
     button.addEventListener('click', () => removeTarget(context, mode));
     return button;
@@ -204,11 +233,11 @@ export function authHeaders() {
 }
 
 async function removeTarget(context, mode) {
-    const listName = context.surface === 'continue-watching' ? text.continueLabel : text.nextLabel;
-    const title = mode === 'episode' ? text.episodeTitle : text.seriesTitle;
+    const listName = context.surface === 'continue-watching' ? currentText().continueLabel : currentText().nextLabel;
+    const title = mode === 'episode' ? currentText().episodeTitle : currentText().seriesTitle;
     const message = mode === 'episode'
-        ? text.episodeMessage(context.episodeName)
-        : text.seriesMessage(context.seriesName, listName);
+        ? currentText().episodeMessage(context.episodeName)
+        : currentText().seriesMessage(context.seriesName, listName);
     if (!await confirmDialog(title, message)) return;
     try {
         const response = await fetch(apiUrl('/RemoveSeries/Exclusions'), {
@@ -224,11 +253,11 @@ async function removeTarget(context, mode) {
         context.seriesId = normalizeId(result.seriesId || result.SeriesId) || context.seriesId;
         const hiddenCards = hideCards(context, mode);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
-        showToast(mode === 'episode' ? text.episodeRemoved : text.seriesRemoved, text.undo,
+        showToast(mode === 'episode' ? currentText().episodeRemoved : currentText().seriesRemoved, currentText().undo,
             () => undoRemoval(targetId, context.surface, mode, hiddenCards));
     } catch (error) {
         console.error('[RemoveSeries]', error);
-        showToast(text.failed);
+        showToast(currentText().failed);
     }
 }
 
@@ -261,7 +290,7 @@ async function undoRemoval(targetId, surface, mode, hiddenCards) {
         hiddenCards.forEach(({ card, display }) => { if (card.isConnected) card.style.display = display; });
     } catch (error) {
         console.error('[RemoveSeries]', error);
-        showToast(text.failed);
+        showToast(currentText().failed);
     }
 }
 
@@ -269,7 +298,7 @@ function confirmDialog(title, message) {
     return new Promise(resolve => {
         const overlay = document.createElement('div');
         overlay.className = 'removeSeriesOverlay';
-        overlay.innerHTML = `<div class="removeSeriesDialog" role="dialog" aria-modal="true" aria-labelledby="removeSeriesTitle"><h2 id="removeSeriesTitle"></h2><p></p><div><button class="removeSeriesCancel">${text.cancel}</button><button class="removeSeriesConfirm">${text.remove}</button></div></div>`;
+        overlay.innerHTML = `<div class="removeSeriesDialog" role="dialog" aria-modal="true" aria-labelledby="removeSeriesTitle"><h2 id="removeSeriesTitle"></h2><p></p><div><button class="removeSeriesCancel">${currentText().cancel}</button><button class="removeSeriesConfirm">${currentText().remove}</button></div></div>`;
         overlay.querySelector('h2').textContent = title;
         overlay.querySelector('p').textContent = message;
         const finish = result => { overlay.remove(); resolve(result); };

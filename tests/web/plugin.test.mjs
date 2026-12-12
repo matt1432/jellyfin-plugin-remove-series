@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 globalThis.document = { baseURI: 'https://example.test/jellyfin/web/' };
 
-const { normalizeId, classifyRequest, getItemId, actionModesForSurface, authHeaders, captureContext, scanActionSheets } = await import('../../src/Jellyfin.Plugin.RemoveSeries/Web/plugin.mjs');
+const { normalizeId, classifyRequest, getItemId, actionModesForSurface, authHeaders, captureContext, scanActionSheets, currentText } = await import('../../src/Jellyfin.Plugin.RemoveSeries/Web/plugin.mjs');
 
 test('normalizeId accepts dashed and compact Jellyfin ids', () => {
     assert.equal(normalizeId('44cb2f44-5d12-46eb-9234-93e78ea35d2e'), '44cb2f445d1246eb923493e78ea35d2e');
@@ -79,4 +79,55 @@ test('right-click adds removal actions even without captured API responses', () 
     delete document.createElement;
     assert.equal(buttons.length, 1);
     assert.match(buttons[0].className, /removeSeriesAction-series/);
+});
+
+function withLanguages(htmlLang, browserLang, run) {
+    const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { language: browserLang }, configurable: true });
+    document.documentElement = { lang: htmlLang };
+    try {
+        run();
+    } finally {
+        delete document.documentElement;
+        Object.defineProperty(globalThis, 'navigator', navigator);
+    }
+}
+
+test('text follows the Jellyfin display language before the browser language', () => {
+    withLanguages('fr', 'en-US', () => assert.equal(currentText().nextUp, 'Retirer la série de « À suivre »'));
+    withLanguages('fr-CA', 'de-DE', () => assert.equal(currentText().continueWatchingSeries, 'Retirer la série de « Reprendre le visionnement »'));
+    withLanguages('fr', 'en-US', () => assert.equal(currentText().continueWatchingSeries, 'Retirer la série de « Continuer à regarder »'));
+    withLanguages('de', 'fr-FR', () => assert.equal(currentText().nextUp, 'Serie aus Als Nächstes entfernen'));
+    withLanguages('', 'fr-FR', () => assert.equal(currentText().undo, 'Annuler'));
+    withLanguages('es', 'fr-FR', () => assert.equal(currentText().nextUp, 'Remove series from Next Up'));
+});
+
+test('French home row titles offer the matching removal actions', () => {
+    const itemId = '44cb2f445d1246eb923493e78ea35d2e';
+    const buttons = [];
+    const container = { appendChild: button => buttons.push(button) };
+    const sheet = {
+        matches: () => true,
+        closest: () => sheet,
+        querySelector: selector => selector.includes('actionSheetScroller') ? container : null,
+        querySelectorAll: () => []
+    };
+    const actionsFor = heading => {
+        const section = { querySelector: () => ({ textContent: heading }) };
+        const card = {
+            dataset: { id: itemId, type: 'Episode' },
+            querySelector: () => null,
+            closest: selector => selector.includes('verticalSection') ? section : card
+        };
+        captureContext({ type: 'contextmenu', target: { closest: () => card } });
+        buttons.length = 0;
+        document.createElement = () => ({ setAttribute() {}, addEventListener() {} });
+        scanActionSheets(sheet);
+        delete document.createElement;
+        return buttons.map(button => button.className.match(/removeSeriesAction-(\w+)/)[1]);
+    };
+
+    assert.deepEqual(actionsFor('À suivre'), ['series']);
+    assert.deepEqual(actionsFor('Continuer à regarder'), ['episode', 'series']);
+    assert.deepEqual(actionsFor('Reprendre le visionnement'), ['episode', 'series']);
 });
